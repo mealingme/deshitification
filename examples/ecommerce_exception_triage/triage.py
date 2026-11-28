@@ -26,6 +26,22 @@ def _parse_iso_date(value: str, field: str, *, optional: bool = False) -> date |
         raise ValueError(f"{field} must be an ISO date (YYYY-MM-DD)") from exc
 
 
+def validate_output_path(input_path: Path, output_path: Path | None) -> None:
+    """Refuse output paths that resolve to the source CSV, including aliases."""
+    if output_path is None:
+        return
+    if input_path.resolve() == output_path.resolve():
+        raise ValueError("Output path must differ from input CSV; refusing to overwrite the source.")
+    if input_path.exists() and output_path.exists():
+        try:
+            if input_path.samefile(output_path):
+                raise ValueError("Output path must differ from input CSV; refusing to overwrite the source.")
+        except OSError:
+            # If the filesystem cannot compare file identity, the resolved-path
+            # check above still protects ordinary same-path and symlink cases.
+            pass
+
+
 def classify_order(row: dict[str, str], as_of: date,
                    duplicate_ids: set[str] | None = None) -> tuple[str, str]:
     """Return a deterministic status and explanation; never changes an order."""
@@ -114,6 +130,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, help="Optional CSV report destination")
     args = parser.parse_args()
     try:
+        validate_output_path(args.input, args.output)
         results = triage_rows(read_orders(args.input), args.as_of)
     except (OSError, csv.Error, ValueError) as exc:
         parser.error(str(exc))
