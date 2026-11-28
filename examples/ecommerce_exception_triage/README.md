@@ -10,6 +10,7 @@ A small, read-only Python example that classifies a fictional ecommerce order ex
 - Flags unshipped orders whose promised date has passed.
 - Distinguishes late dispatch from on-time completion.
 - Produces a CSV report with a reason for each classification.
+- Refuses to write the report over the input CSV, including when both paths resolve to the same file.
 
 ## Quick start
 
