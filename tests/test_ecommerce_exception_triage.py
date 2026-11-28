@@ -1,4 +1,5 @@
 import sys
+import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
@@ -6,7 +7,7 @@ from pathlib import Path
 EXAMPLE_DIR = Path(__file__).resolve().parents[1] / "examples" / "ecommerce_exception_triage"
 sys.path.insert(0, str(EXAMPLE_DIR))
 
-from triage import classify_order, triage_rows  # noqa: E402
+from triage import classify_order, triage_rows, validate_output_path  # noqa: E402
 
 AS_OF = date(2026, 11, 18)
 
@@ -63,6 +64,24 @@ class EcommerceExceptionTriageTests(unittest.TestCase):
         results = triage_rows([order(), order()], AS_OF)
         self.assertEqual([item["status"] for item in results],
                          ["DATA_ERROR", "DATA_ERROR"])
+
+    def test_output_path_cannot_overwrite_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "orders.csv"
+            input_path.write_text("synthetic source", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+                validate_output_path(input_path, input_path)
+            self.assertEqual(input_path.read_text(encoding="utf-8"), "synthetic source")
+
+    def test_distinct_output_path_is_allowed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            input_path = Path(directory) / "orders.csv"
+            output_path = Path(directory) / "report.csv"
+            input_path.write_text("synthetic source", encoding="utf-8")
+            validate_output_path(input_path, output_path)
+
+    def test_missing_output_path_is_allowed(self):
+        validate_output_path(Path("orders.csv"), None)
 
 
 if __name__ == "__main__":
